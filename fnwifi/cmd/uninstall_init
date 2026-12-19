@@ -1,0 +1,41 @@
+#!/bin/bash
+# Stop helper/web and remove the NetworkManager profile and forwarding rules
+# before fnOS removes the application files.
+set -u
+
+APP_DIR="${TRIM_APPDEST:-/var/apps/fnwifi/target}"
+ETC_DIR="${TRIM_PKGETC:-/var/apps/fnwifi/etc}"
+VAR_DIR="${TRIM_PKGVAR:-/var/apps/fnwifi/var}"
+
+PY=""
+for p in /var/apps/python312/target/bin/python3 /var/apps/python312/target/bin/python /usr/bin/python3; do
+    if [ -x "$p" ]; then
+        PY="$p"
+        break
+    fi
+done
+
+stop_pid_file() {
+    local file="$1"
+    if [ -r "$file" ]; then
+        local pid
+        pid="$(head -n 1 "$file" 2>/dev/null | tr -d '[:space:]')"
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            kill -TERM "$pid" 2>/dev/null || true
+            sleep 1
+            kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null || true
+        fi
+    fi
+}
+
+stop_pid_file "${VAR_DIR}/web.pid"
+stop_pid_file "${VAR_DIR}/helper.pid"
+
+if [ -n "$PY" ] && [ -f "${APP_DIR}/server/helper.py" ]; then
+    "$PY" "${APP_DIR}/server/helper.py" --cleanup --remove-profile \
+        --etc "${ETC_DIR}" --var "${VAR_DIR}" >> "${VAR_DIR}/helper.log" 2>&1 || true
+fi
+
+rm -f "${VAR_DIR}/web.pid" "${VAR_DIR}/helper.pid" "${VAR_DIR}/helper.sock" \
+      "${APP_DIR}/app.sock" "${VAR_DIR}/run/app.sock" 2>/dev/null || true
+exit 0

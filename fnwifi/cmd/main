@@ -1,0 +1,219 @@
+#!/bin/bash
+# fnwifi lifecycle script.
+# Runs as root (config/privilege run-as=root) so it can prepare the network
+# helper. The web/API process is deliberately started as the package user.
+set -u
+
+APP_NAME="${TRIM_APPNAME:-fnwifi}"
+APP_DIR="${TRIM_APPDEST:-/var/apps/${APP_NAME}/target}"
+ETC_DIR="${TRIM_PKGETC:-/var/apps/${APP_NAME}/etc}"
+VAR_DIR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
+TMP_DIR="${TRIM_PKGTMP:-/var/apps/${APP_NAME}/tmp}"
+APP_USER="${TRIM_USERNAME:-fnwifi_app}"
+APP_GROUP="${TRIM_GROUPNAME:-fnwifi_app}"
+LOG_FILE="${VAR_DIR}/info.log"
+HELPER_PID_FILE="${VAR_DIR}/helper.pid"
+WEB_PID_FILE="${VAR_DIR}/web.pid"
+HELPER_SOCK="${VAR_DIR}/helper.sock"
+WEB_SOCK="${APP_DIR}/app.sock"
+WEB_LOG="${VAR_DIR}/web.log"
+HELPER_LOG="${VAR_DIR}/helper.log"
+
+log_msg() {
+    mkdir -p "${VAR_DIR}"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}"
+}
+
+fail() {
+    log_msg "ERROR: $1"
+    if [ -n "${TRIM_TEMP_LOGFILE:-}" ]; then
+        echo "$1" > "${TRIM_TEMP_LOGFILE}" 2>/dev/null || true
+    fi
+    exit 1
+}
+
+find_python() {
+    local p
+    for p in /var/apps/python312/target/bin/python3 /var/apps/python312/target/bin/python; do
+        if [ -x "${p}" ]; then
+            printf '%s' "${p}"
+            return 0
+        fi
+    done
+    command -v python3 2>/dev/null
+}
+
+PY="$(find_python)"
+if [ -z "${PY}" ] || [ ! -x "${PY}" ]; then
+    fail "Python 3.12 runtime not found"
+fi
+
+APP_UID="${TRIM_UID:-}"
+APP_GID="${TRIM_GID:-}"
+if [ -z "${APP_UID}" ]; then
+    APP_UID="$(id -u "${APP_USER}" 2>/dev/null || true)"
+fi
+if [ -z "${APP_GID}" ]; then
+    APP_GID="$(id -g "${APP_GROUP}" 2>/dev/null || true)"
+fi
+if [ -z "${APP_UID}" ] || [ -z "${APP_GID}" ]; then
+    fail "Application user/group not found: ${APP_USER}/${APP_GROUP}"
+fi
+
+pid_alive() {
+    local pid="$1"
+    [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null
+}
+
+read_pid() {
+    local file="$1"
+    if [ -r "${file}" ]; then
+        head -n 1 "${file}" 2>/dev/null | tr -d '[:space:]'
+    fi
+}
+
+service_status() {
+    local hpid wpid
+    hpid="$(read_pid "${HELPER_PID_FILE}")"
+    wpid="$(read_pid "${WEB_PID_FILE}")"
+    pid_alive "${hpid}" && pid_alive "${wpid}"
+}
+
+wait_for_file() {
+    local path="$1"
+    local seconds="$2"
+    local i=0
+    while [ "$i" -lt "$seconds" ]; do
+        if [ -e "${path}" ] || [ -S "${path}" ]; then
+            return 0
+        fi
+        sleep 1
+        i=$((i + 1))
+    done
+    return 1
+}
+
+start_service() {
+    mkdir -p "${ETC_DIR}" "${VAR_DIR}" "${TMP_DIR}"
+    chmod 0755 "${VAR_DIR}" 2>/dev/null || true
+    log_msg "Starting ${APP_NAME} helper/web (user=${APP_USER}, python=${PY})"
+
+    if service_status; then
+        return 0
+    fi
+
+    # Remove stale sockets left behind by an unclean shutdown before starting.
+    rm -f "${HELPER_SOCK}" "${WEB_SOCK}" 2>/dev/null || true
+    if [ -L "${APP_DIR}/app.sock" ]; then
+        rm -f "${APP_DIR}/app.sock" 2>/dev/null || true
+    fi
+
+    nohup "${PY}" "${APP_DIR}/server/helper.py" \
+        --etc "${ETC_DIR}" \
+        --var "${VAR_DIR}" \
+        --uid "${APP_UID}" \
+        --gid "${APP_GID}" \
+        >> "${HELPER_LOG}" 2>&1 < /dev/null &
+    local hpid=$!
+    printf '%s' "${hpid}" > "${HELPER_PID_FILE}"
+
+    if ! wait_for_file "${HELPER_SOCK}" 20; then
+        log_msg "ERROR: helper socket did not appear"
+        tail -n 20 "${HELPER_LOG}" >> "${LOG_FILE}" 2>/dev/null || true
+        stop_service
+        fail "网络助手服务启动失败"
+    fi
+
+    FNWIFI_HELPER_SOCKET="${HELPER_SOCK}" \
+    FNWIFI_WWW="${APP_DIR}/www" \
+    nohup "${PY}" "${APP_DIR}/server/server.py" \
+        --socket "${WEB_SOCK}" \
+        --static "${APP_DIR}/www" \
+        --uid "${APP_UID}" \
+        --gid "${APP_GID}" \
+        >> "${WEB_LOG}" 2>&1 < /dev/null &
+    local wpid=$!
+    printf '%s' "${wpid}" > "${WEB_PID_FILE}"
+
+    if ! wait_for_file "${WEB_SOCK}" 20; then
+        log_msg "ERROR: web socket did not appear"
+        tail -n 20 "${WEB_LOG}" >> "${LOG_FILE}" 2>/dev/null || true
+        stop_service
+        fail "热点管理页面服务启动失败"
+    fi
+
+    if ! pid_alive "${wpid}"; then
+        log_msg "ERROR: web process exited"
+        tail -n 20 "${WEB_LOG}" >> "${LOG_FILE}" 2>/dev/null || true
+        stop_service
+        fail "热点管理页面服务进程异常退出"
+    fi
+
+    log_msg "Started helper pid=${hpid}, web pid=${wpid}, socket=${WEB_SOCK}"
+    return 0
+}
+
+stop_service() {
+    local hpid wpid pid i
+    wpid="$(read_pid "${WEB_PID_FILE}")"
+    if pid_alive "${wpid}"; then
+        log_msg "Stopping web pid=${wpid}"
+        kill -TERM "${wpid}" 2>/dev/null || true
+        i=0
+        while pid_alive "${wpid}" && [ "$i" -lt 10 ]; do
+            sleep 0.5
+            i=$((i + 1))
+        done
+        pid_alive "${wpid}" && kill -KILL "${wpid}" 2>/dev/null || true
+    fi
+    rm -f "${WEB_PID_FILE}"
+
+    hpid="$(read_pid "${HELPER_PID_FILE}")"
+    if pid_alive "${hpid}"; then
+        log_msg "Stopping helper pid=${hpid}"
+        kill -TERM "${hpid}" 2>/dev/null || true
+        i=0
+        while pid_alive "${hpid}" && [ "$i" -lt 50 ]; do
+            sleep 0.5
+            i=$((i + 1))
+        done
+        if pid_alive "${hpid}"; then
+            log_msg "helper did not exit in time; sending KILL"
+            kill -KILL "${hpid}" 2>/dev/null || true
+        fi
+    fi
+    rm -f "${HELPER_PID_FILE}"
+
+    # Idempotent cleanup, also covers the case where the helper was SIGKILLed
+    # or the hot spot was left behind by a crashed process.
+    "${PY}" "${APP_DIR}/server/helper.py" --cleanup \
+        --etc "${ETC_DIR}" --var "${VAR_DIR}" \
+        >> "${HELPER_LOG}" 2>&1 || true
+
+    rm -f "${HELPER_SOCK}" "${WEB_SOCK}" 2>/dev/null || true
+    if [ -L "${APP_DIR}/app.sock" ]; then
+        rm -f "${APP_DIR}/app.sock" 2>/dev/null || true
+    fi
+    log_msg "Stopped ${APP_NAME}"
+}
+
+case "${1:-}" in
+    start)
+        start_service || exit 1
+        exit 0
+        ;;
+    stop)
+        stop_service
+        exit 0
+        ;;
+    status)
+        if service_status; then
+            exit 0
+        fi
+        exit 3
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|status}" >&2
+        exit 1
+        ;;
+esac

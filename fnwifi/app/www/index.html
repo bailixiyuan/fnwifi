@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5f7">
+  <title>Wi-Fi 热点</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230071e3'/%3E%3Cpath d='M11 21c7.6-7 18.4-7 26 0M17 27c4.5-4 9.5-4 14 0' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='24' cy='34' r='2.4' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/app/fnwifi/style.css?v=1.0.5">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="app-icon" aria-hidden="true">
+          <svg viewBox="0 0 44 44" fill="none">
+            <path d="M8 19.4C16.1 12.1 27.9 12.1 36 19.4" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M13.2 25.2C18.2 20.7 25.8 20.7 30.8 25.2" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M18.5 31C20.8 29 23.2 29 25.5 31" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="22" cy="36.6" r="2.1" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <h1>Wi-Fi 热点</h1>
+          <p>飞牛 NAS · 个人热点</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="status-pill" id="statusPill">
+          <span class="status-dot"></span>
+          <span id="statusText">正在读取</span>
+        </div>
+        <button class="icon-btn" id="refreshBtn" type="button" aria-label="刷新状态" title="刷新状态">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M20 11a8 8 0 1 0-2.3 6.1M20 5v6h-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="hero-grid">
+      <section class="card status-card">
+        <div class="card-head">
+          <div>
+            <span class="section-label">热点状态</span>
+            <h2 class="display-title" id="heroState">正在检查热点状态…</h2>
+          </div>
+          <div class="wifi-orb is-idle" id="wifiOrb" aria-hidden="true">
+            <span class="orb-halo"></span>
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M12 24.5C23 14.8 41 14.8 52 24.5" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/>
+              <path d="M19.5 33.5C27 26.7 37 26.7 44.5 33.5" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/>
+              <path d="M27.3 42.4C30.2 39.8 33.8 39.8 36.7 42.4" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/>
+              <circle cx="32" cy="51" r="3" fill="currentColor"/>
+            </svg>
+          </div>
+        </div>
+        <p class="status-sub" id="heroSub">从 NAS 创建独立 Wi-Fi，手机、平板和笔记本都可以连接。</p>
+
+        <div class="meta-grid">
+          <div class="meta-item">
+            <span>热点名称</span>
+            <strong id="metaSsid">—</strong>
+          </div>
+          <div class="meta-item">
+            <span>频段 / 信道</span>
+            <strong id="metaBand">—</strong>
+          </div>
+          <div class="meta-item">
+            <span>热点地址</span>
+            <strong id="metaIp">—</strong>
+          </div>
+          <div class="meta-item">
+            <span>上行网络</span>
+            <strong id="metaUplink">—</strong>
+          </div>
+        </div>
+
+        <div class="status-actions">
+          <button type="button" class="btn btn-primary" id="primaryBtn">开启热点</button>
+          <span class="action-caption" id="actionCaption">开启后即可扫码连接</span>
+        </div>
+
+        <div class="warning-row hidden" id="netWarning">
+          <span class="warning-icon">!</span>
+          <span id="netWarningText">未检测到可用上行网络，客户端暂时无法访问互联网。</span>
+        </div>
+      </section>
+
+      <section class="card connect-card" id="connectCard">
+        <div class="card-head connect-head">
+          <div>
+            <span class="section-label">连接</span>
+            <h2>扫码连接</h2>
+          </div>
+          <span class="live-label" id="qrLive">待开启</span>
+        </div>
+
+        <div class="qr-stage">
+          <div class="qr-code" id="qrMount" role="img" aria-label="Wi-Fi 连接二维码"></div>
+          <div class="qr-placeholder" id="qrPlaceholder">
+            <div class="placeholder-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M4 9a12 12 0 0 1 16 9M7 12a8 8 0 0 1 10 0M10 15a4 4 0 0 1 4 0M12 19h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <p>开启热点后显示二维码</p>
+          </div>
+        </div>
+
+        <div class="connect-details">
+          <div>
+            <span>网络</span>
+            <strong id="qrSsid">—</strong>
+          </div>
+          <div>
+            <span>安全</span>
+            <strong id="qrBand">—</strong>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-quiet" id="openQrBtn" disabled>放大并复制密码</button>
+        <p class="qr-hint">用 iPhone 相机对准二维码，或在控制中心打开扫码器。</p>
+      </section>
+    </section>
+
+    <div class="lower-grid">
+      <section class="card settings-card">
+        <div class="card-head">
+          <div>
+            <span class="section-label">网络设置</span>
+            <h2>热点配置</h2>
+          </div>
+          <span class="hint" id="configHint">保存后生效</span>
+        </div>
+
+        <form id="configForm" autocomplete="off">
+          <label class="field">
+            <span class="field-label">网络名称</span>
+            <input id="ssid" name="ssid" type="text" maxlength="32" spellcheck="false" placeholder="例如：小咪的 Wi-Fi" required>
+          </label>
+
+          <label class="field">
+            <span class="field-label">访问密码</span>
+            <div class="password-wrap">
+              <input id="password" name="password" type="password" minlength="8" maxlength="63" spellcheck="false" placeholder="至少 8 位" required>
+              <button class="field-action" type="button" id="togglePass" aria-label="显示密码">显示</button>
+              <button class="field-action" type="button" id="generatePass" aria-label="生成随机密码">生成</button>
+            </div>
+            <span class="field-tip">WPA2-Personal · 建议 12 位以上字母与数字混合</span>
+          </label>
+
+          <div class="field-grid">
+            <div class="field">
+              <span class="field-label">无线频段</span>
+              <div class="segmented" id="bandSeg" role="group" aria-label="无线频段">
+                <button type="button" class="seg-btn active" data-band="bg">2.4 GHz</button>
+                <button type="button" class="seg-btn" data-band="a">5 GHz</button>
+              </div>
+              <span class="field-tip" id="bandTip">兼容性更好，穿墙更强。</span>
+            </div>
+            <label class="field">
+              <span class="field-label">信道</span>
+              <select id="channel" name="channel"></select>
+              <span class="field-tip" id="channelTip">自动避开常用信道。</span>
+            </label>
+          </div>
+
+          <label class="field hidden" id="ifaceField">
+            <span class="field-label">无线网卡</span>
+            <select id="iface" name="iface"></select>
+            <span class="field-tip" id="ifaceTip">检测到多张无线网卡时可指定；单网卡自动选择。</span>
+          </label>
+
+          <label class="switch-row">
+            <span class="switch-copy">
+              <strong>应用启动时自动开启</strong>
+              <small>NAS 重启后自动恢复热点</small>
+            </span>
+            <input type="checkbox" id="autoStart">
+            <span class="switch" aria-hidden="true"></span>
+          </label>
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-quiet" id="saveBtn">保存设置</button>
+          </div>
+          <p class="form-note" id="formNote">热点开启后，配置会锁定；关闭热点后可继续修改。</p>
+        </form>
+      </section>
+
+      <section class="card clients-card">
+        <div class="card-head">
+          <div>
+            <span class="section-label">已连接设备</span>
+            <h2>当前在线 <span class="count-badge" id="clientCount">0</span></h2>
+          </div>
+          <span class="hint" id="clientHint">实时更新</span>
+        </div>
+
+        <div class="client-table-wrap">
+          <table class="client-table" id="clientTable">
+            <thead>
+              <tr><th>设备</th><th>IP 地址</th><th>MAC 地址</th><th>租约</th></tr>
+            </thead>
+            <tbody id="clientBody"></tbody>
+          </table>
+          <div class="empty-state" id="clientsEmpty">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <rect x="4" y="3" width="16" height="18" rx="3" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M9 17h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <p>还没有设备连接</p>
+            <span>手机或电脑连接后，会显示在这里。</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card tips-card">
+      <div class="card-head">
+        <div>
+          <span class="section-label">使用说明</span>
+          <h2>让连接更稳定</h2>
+        </div>
+      </div>
+      <div class="tips-list">
+        <div class="tip-item">
+          <span class="tip-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 3v9m0 0 4-4m-4 4-4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M5 21h14a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2Z" stroke="currentColor" stroke-width="1.7"/>
+            </svg>
+          </span>
+          <div><strong>有线上行</strong><p>通过 NAS 的有线网卡共享互联网；上行断开时，热点仍可连接，但无法访问外网。</p></div>
+        </div>
+        <div class="tip-item">
+          <span class="tip-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 3 4.5 7v5c0 4.6 3.2 7.4 7.5 9 4.3-1.6 7.5-4.4 7.5-9V7L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+              <path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <div><strong>单网卡限制</strong><p>无线网卡在热点模式下不接管上游 Wi‑Fi；如果设备只有一张无线网卡，请保持有线上行。</p></div>
+        </div>
+        <div class="tip-item">
+          <span class="tip-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M12 11v5M12 8h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div><strong>5 GHz 说明</strong><p>当前网卡或监管域不支持 5 GHz AP 时，选项会自动禁用；启动失败会恢复上次可用配置。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span id="footerInfo">fnwifi</span>
+      <span class="footer-sep">·</span>
+      <span>飞牛 fnOS</span>
+    </footer>
+  </main>
+
+  <div class="sheet-layer hidden" id="qrSheet" aria-hidden="true">
+    <div class="sheet-backdrop" id="qrBackdrop"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qrSheetTitle">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <div>
+          <span class="section-label">扫码连接</span>
+          <h2 id="qrSheetTitle">把二维码对准手机</h2>
+        </div>
+        <button type="button" class="icon-btn" id="closeQrBtn" aria-label="关闭二维码">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="sheet-qr" id="qrModalMount" role="img" aria-label="Wi-Fi 连接二维码"></div>
+      <p class="sheet-tip">打开 iPhone 相机，对准二维码即可自动加入网络。</p>
+      <div class="sheet-credentials">
+        <div class="credential-row">
+          <span>网络</span>
+          <strong id="qrModalSsid">—</strong>
+          <button type="button" class="copy-btn" id="copySsidBtn" aria-label="复制网络名称">复制</button>
+        </div>
+        <div class="credential-row">
+          <span>密码</span>
+          <strong id="qrModalPass">—</strong>
+          <button type="button" class="copy-btn" id="toggleQrPass" aria-label="显示密码">显示</button>
+          <button type="button" class="copy-btn" id="copyPassBtn" aria-label="复制密码">复制</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app/fnwifi/qrcode.js?v=1.0.5"></script>
+  <script src="/app/fnwifi/qrcode_utf8.js?v=1.0.5"></script>
+  <script src="/app/fnwifi/app.js?v=1.0.5"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+appname=fnwifi
+version=1.0.5
+display_name=WiFi 热点
+desc=在飞牛 NAS 上创建和管理共享 Wi-Fi 热点，自动识别无线网卡与可用信道，支持 2.4GHz/5GHz AP、扫码连接、客户端列表、DHCP 和有线网络共享。
+platform=all
+source=thirdparty
+maintainer=YG
+maintainer_url=https://github.com/bailixiyuan/fnwifi
+distributor=YG
+distributor_url=https://github.com/bailixiyuan/fnwifi
+os_min_version=1.2.0
+desktop_uidir=ui
+desktop_applaunchname=fnwifi.main
+ctl_stop=true
+checkport=false
+install_dep_apps=python312

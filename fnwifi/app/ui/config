@@ -1,0 +1,17 @@
+{
+  ".url": {
+    "fnwifi.main": {
+      "title": "WiFi 热点",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/fnwifi",
+      "gatewaySocket": "app.sock",
+      "url": "/app/fnwifi",
+      "allUsers": false,
+      "control": {
+        "accessPerm": "readonly"
+      }
+    }
+  }
+}

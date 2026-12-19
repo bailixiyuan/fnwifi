@@ -1,0 +1,10 @@
+.DS_Store
+.fpk
+fnwifi.fpk
+*.fpk
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+*.log
+*.bak

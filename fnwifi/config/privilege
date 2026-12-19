@@ -1,0 +1,8 @@
+{
+    "defaults":
+    {
+        "run-as": "root"
+    },
+    "username": "fnwifi_app",
+    "groupname": "fnwifi_app"
+}
