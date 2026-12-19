@@ -8,3 +8,7 @@ __pycache__/
 node_modules/
 *.log
 *.bak
+*.key
+*.crt
+*.csr
+developer.*

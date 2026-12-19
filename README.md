@@ -18,6 +18,18 @@
 - 管理员专用：飞牛统一网关鉴权 + `X-Trim-Isadmin` 校验
 - 权限隔离：root helper 管理 hostapd/dnsmasq/iptables；Web 服务降权到应用用户
 
+## 界面截图
+
+截图使用 `Demo-NAS` / `demo-wifi-2026` 演示数据，避免暴露真实 Wi-Fi 密码。
+
+| 桌面端总览 | 扫码连接 |
+| --- | --- |
+| ![桌面端总览](docs/screenshots/desktop-overview.png) | ![扫码连接](docs/screenshots/qr-connect.png) |
+
+| 移动端总览 | 移动端扫码 |
+| --- | --- |
+| ![移动端总览](docs/screenshots/mobile-overview.png) | ![移动端扫码](docs/screenshots/mobile-qr.png) |
+
 ## 构建
 
 ```bash
@@ -35,6 +47,15 @@ sudo apt-get install -y hostapd
 ```
 
 生成 `fnwifi.fpk`。该包未签名，仅用于本机/内网调试安装；正式分发的签名与开发者信息需要在上架流程中配置。
+
+## 上架飞牛
+
+上架需要开发者账号、有效签名证书和审核材料。完整步骤、当前缺口与审核说明见 [docs/STORE_PUBLISHING.md](docs/STORE_PUBLISHING.md)。
+
+- 飞牛应用开发者中心：<https://developer.fnnas.com/console>
+- 应用签名文档：<https://developer.fnnas.com/docs/quick-started/app-signing/>
+- 上架应用文档：<https://developer.fnnas.com/docs/quick-started/publish-application/>
+- 本应用隐私说明：[PRIVACY.md](PRIVACY.md)
 
 ## 安装与打开
 
